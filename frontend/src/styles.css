@@ -711,7 +711,7 @@ legend {
   }
 
   .timeline {
-    bottom: 12px;
+    bottom: 40px; /* above the map credits */
     gap: 12px;
     padding: 9px 14px 7px 10px;
   }

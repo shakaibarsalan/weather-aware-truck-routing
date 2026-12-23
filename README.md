@@ -47,13 +47,13 @@ Or as one container: `docker build -t truck-routing . && docker run -p 8000:8000
 
 ## The heatmap
 
-The server returns a grid of at most 180 places around the routes with one risk score per hour. The browser works out once which grid cells every pixel depends on. Moving the slider then only mixes two hours per cell and four cells per pixel, on a 320-pixel canvas that the graphics card stretches over the map. The truck markers and the heatmap are updated outside React, so nothing on the page renders again while the slider moves.
+The server returns a grid of at most 180 places around the routes with one risk score per hour. The browser works out once which grid cells every pixel depends on. Moving the slider then only mixes two hours per cell and four cells per pixel, on a 320-pixel canvas that the graphics card stretches over the map. The truck markers and the heatmap are updated outside React, so React only renders the slider itself while it moves.
 
 The colour of the slider itself shows the risk the selected truck meets at each hour.
 
 ## Limits
 
-- The public truck routing server stops at about 930 miles as the crow flies. Longer trips use OSRM, which has no truck profile; the app says so when that happens.
+- The public truck routing server stops at about 930 miles, side points included, so the app uses it for trips up to 830 miles as the crow flies. Longer trips use OSRM, which has no truck profile; the app says so when that happens.
 - The free weather service allows 600 places a minute and 10,000 a day. On very long trips, neighbouring checkpoints share a forecast to stay within that. Forecasts are kept for 30 minutes and routes for a day.
 - Forecasts reach 16 days ahead.
 
