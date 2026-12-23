@@ -12,7 +12,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import batched, pairwise
 from math import atan2, cos, degrees, radians, sin
 
@@ -62,6 +62,7 @@ class Route:
     seconds: tuple[float, ...]
     name: str
     truck_profile: bool
+    roads: tuple[tuple[str, float], ...] = ()  # with their miles, the longest first
 
     @property
     def length(self) -> float:
@@ -118,7 +119,7 @@ def _collect(service: "_Valhalla | _Osrm", origin: Point, destination: Point) ->
         routes = _different(candidates, MAX_SHARED)
     if len(routes) < WANTED:
         routes = _different(candidates, MAX_SHARED_AT_LAST)
-    return sorted(routes, key=lambda route: route.duration)
+    return _named_apart(sorted(routes, key=lambda route: route.duration))
 
 
 def _side_points(origin: Point, destination: Point, main: Route) -> Iterator[Point]:
@@ -143,6 +144,28 @@ def _different(candidates: Sequence[Route], max_shared: float) -> list[Route]:
         if len(routes) == WANTED:
             break
     return routes
+
+
+def _named_apart(routes: Sequence[Route]) -> list[Route]:
+    """Give routes with the same two main roads names that tell them apart."""
+    main_roads = [{road for road, _ in route.roads[:2]} for route in routes]
+    named = []
+    for route, main in zip(routes, main_roads, strict=True):
+        if main_roads.count(main) > 1 and len(route.roads) > 1:
+            others = [dict(other.roads) for other in routes if other is not route]
+
+            def extra(road: tuple[str, float], others=others) -> float:
+                return road[1] - max(other.get(road[0], 0) for other in others)
+
+            longest = route.roads[0]
+            special = max((road for road in route.roads if road != longest), key=extra)
+            route = replace(route, name=_name([longest, special]))
+        named.append(route)
+    return named
+
+
+def _name(roads: Sequence[tuple[str, float]]) -> str:
+    return "via " + " and ".join(road for road, _ in roads) if roads else "Local roads"
 
 
 def _cells(route: Route) -> list[tuple[int, int]]:
@@ -188,15 +211,15 @@ def _join(steps: Iterable[Step], truck_profile: bool) -> Route:
                 seconds.append(seconds[-1] + step.seconds * length / total)
         by_road[step.road] += step.miles
     by_road.pop("", None)
-    main_roads = [road for road, _ in by_road.most_common(2)]
-    name = "via " + " and ".join(main_roads) if main_roads else "Local roads"
+    roads = tuple(by_road.most_common())
     keep = simplify(points, LINE_TOLERANCE)
     return Route(
         points=tuple(points[i] for i in keep),
         miles=tuple(miles[i] for i in keep),
         seconds=tuple(seconds[i] for i in keep),
-        name=name,
+        name=_name(roads[:2]),
         truck_profile=truck_profile,
+        roads=roads,
     )
 
 

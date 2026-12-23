@@ -30,7 +30,7 @@ Or as one container: `docker build -t truck-routing . && docker run -p 8000:8000
 2. **Checkpoints** (`trips/planner.py`). One every 10, 25 or 50 miles, plus the destination. The time of arrival comes from the driving times of the routing service, road by road. Legal rest stops can be added: 30 minutes after 8 hours of driving, 10 hours after 11.
 3. **Weather** (`trips/weather.py`). Hourly forecasts from Open-Meteo for all checkpoints of all routes in one go.
 4. **Risk** (`trips/risk.py`). The table and the load rules of the brief. The load rules only move the wind limits, so there is one function for everything. A checkpoint gets the worst of its wind, rain and snow class.
-5. **Recommendation** (`trips/planner.py`, `CRITERIA`). Fewest severe miles, then fewest high miles, then the lowest average risk, then the shortest time.
+5. **Recommendation** (`trips/planner.py`, `rank`). Fewest severe miles, then fewest high miles, then the lowest average risk, then the shortest time. The sentence under the recommendation comes from the same function that ranks the routes, so the two can't disagree.
 
 ## Decisions the brief left open
 
@@ -40,7 +40,7 @@ Or as one container: `docker build -t truck-routing . && docker run -p 8000:8000
 | Which class for 0.25 in/hr of rain, which is in two bands? | The worse one. |
 | 34.6 mph is between two bands | Values are rounded the way the table states them (whole mph, 0.01 in of rain, 0.1 in of snow) before they are classified, so the class always fits the number on the screen. |
 | Miles per class | A checkpoint stands for the road up to halfway to its neighbours, so the miles add up to the route. |
-| When is a difference a difference? | Miles are compared as whole miles and the average risk in tenths. Otherwise a gap nobody notices would outweigh hours of driving. |
+| When is the average risk lower? | From 0.1 on. The same 25 windy miles give a longer road the lower average, and that alone is no reason to drive two hours more. Below 0.1 the faster route wins. |
 | Wind or gusts? | The class uses the sustained wind. Gusts are shown with each checkpoint. |
 | Rain between two hours | Open-Meteo stamps a rain total at the end of its hour, so 1:30 PM uses the 2 PM value. Wind is a reading on the hour and is interpolated. |
 | Missing forecast | An error message, never "low risk". |

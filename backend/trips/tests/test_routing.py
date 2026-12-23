@@ -76,6 +76,15 @@ class ThreeRoutes(SimpleTestCase):
         general = FakeService([bent(0), bent(1), bent(-1)])
         self.assertEqual(len(self.find(None, general, (NEW_YORK, LOS_ANGELES))), 3)
 
+    def test_routes_on_the_same_main_roads_get_different_names(self):
+        def on(**miles):
+            steps = [Step([DALLAS, ATLANTA], m, m * 60, road) for road, m in miles.items()]
+            return routing._join(steps, truck_profile=True)
+
+        north, south, other = on(I40=300, I80=90, US6=60), on(I40=310, I80=80, US9=50), on(I10=400)
+        names = [route.name for route in routing._named_apart([north, south, other])]
+        self.assertEqual(names, ["via I40 and US6", "via I40 and US9", "via I10"])
+
     def test_out_and_back_is_not_a_route(self):
         there_and_back = [DALLAS, (33.2, -90.5), (36, -90.5), (33.2, -90.5), ATLANTA]
         route = routing._join([Step(there_and_back, 1100, 50_000, "")], truck_profile=True)

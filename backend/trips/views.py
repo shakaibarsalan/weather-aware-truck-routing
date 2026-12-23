@@ -82,7 +82,7 @@ def _route(label: str, assessed: Assessed, trip: Trip) -> dict:
         "driving_seconds": round(route.duration),
         "arrival": assessed.arrival,
         "drivable": assessed.drivable,
-        "average_risk": round(assessed.average_risk, 1),
+        "average_risk": round(assessed.average_risk, 2),
         "miles_by_level": [round(assessed.miles_at(level), 1) for level in range(len(LEVELS))],
         "checkpoints": [_checkpoint(c) for c in assessed.checkpoints],
         "stretches": [

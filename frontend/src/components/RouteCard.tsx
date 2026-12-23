@@ -42,7 +42,7 @@ export function RouteCard({ route, recommended, selected, onSelect }: Props) {
               </span>
             ))
           : 'Low risk all the way'}
-        <span className="average">average risk {route.average_risk.toFixed(1)} of 4</span>
+        <span className="average">average risk {route.average_risk.toFixed(2)} of 4</span>
       </span>
     </button>
   )

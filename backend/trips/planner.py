@@ -4,7 +4,7 @@ Checkpoints lie every 10, 25 or 50 miles, plus one at the destination. Each stan
 road up to halfway to its neighbours, so the miles per risk level add up to the whole route.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
@@ -72,16 +72,13 @@ class Assessed:
         return self.checkpoints[-1].eta
 
 
-# What decides between two routes, in this order. No-travel miles come first because such a
-# route can't be driven at all. Miles are compared as whole miles and the average in tenths,
-# so that a difference nobody would notice doesn't outweigh hours of driving.
-CRITERIA: tuple[tuple[str, Callable[[Assessed], float]], ...] = (
-    ("no-travel miles", lambda a: round(a.miles_at(NO_TRAVEL))),
-    ("severe miles", lambda a: round(a.miles_at(SEVERE))),
-    ("high-risk miles", lambda a: round(a.miles_at(HIGH))),
-    ("average risk", lambda a: round(a.average_risk, 1)),
-    ("minutes", lambda a: round((a.arrival - a.checkpoints[0].eta) / 60)),
-)
+# These miles decide between two routes, in this order. No-travel miles come first, because
+# such a route can't be driven at all.
+DECIDING_MILES = (("no-travel", NO_TRAVEL), ("severe", SEVERE), ("high-risk", HIGH))
+
+# After that the average risk decides, if it differs by at least this much. The same 25 windy
+# miles give a longer route the lower average, and that alone is no reason for a detour.
+CLEAR_DIFFERENCE = 0.1
 
 
 def prepare(trip: Trip) -> tuple[list[Route], float]:
@@ -138,41 +135,55 @@ def elapsed(driving: float, rest_stops: bool) -> float:
 
 
 def rank(routes: Sequence[Assessed]) -> list[Assessed]:
-    return sorted(routes, key=lambda route: [measure(route) for _, measure in CRITERIA])
+    """From best to worst. The best is the fastest route, unless a slower one is safer."""
+    left = sorted(routes, key=lambda route: route.arrival)
+    ranked = []
+    while left:
+        best = left[0]
+        for slower in left[1:]:
+            if why_safer(slower, best):
+                best = slower
+        left.remove(best)
+        ranked.append(best)
+    return ranked
+
+
+def why_safer(route: Assessed, other: Assessed) -> str | None:
+    """What is wrong with the other route compared with this one, or None if nothing is."""
+    for name, level in DECIDING_MILES:
+        mine, theirs = round(route.miles_at(level)), round(other.miles_at(level))
+        if mine != theirs:
+            return f"it has {theirs} {name} miles against {mine} here" if mine < theirs else None
+    mine, theirs = route.average_risk, other.average_risk
+    if theirs - mine >= CLEAR_DIFFERENCE:
+        return f"its average risk is higher: {theirs:.2f} against {mine:.2f}"
+    return None
 
 
 def explain(ranked: Sequence[Assessed]) -> str:
     """Why the first route wins, in words a driver can check against the numbers.
 
-    The route a driver would take without the weather is the fastest one, so that is the
-    one to compare with.
+    Without the weather a driver would take the fastest route, so that is the one to
+    compare with.
     """
-    best, *others = ranked
+    best = ranked[0]
     if not best.drivable:
         return (
             "Every route has a stretch where the rules say no travel. "
             "Don't leave at this time; try a later departure."
         )
-    if not others:
+    if len(ranked) == 1:
         return "The routing service knows only this route between these places."
-    minutes = CRITERIA[-1][1]
-    fastest = min(ranked, key=minutes)
-    saved = minutes(best) - minutes(fastest)
-    if saved == 0:
-        return "It is the fastest route, and none of the others is safer."
-
-    faster = f"Route {'ABC'[ranked.index(fastest)]} is {_time(saved)} faster"
-    for name, measure in CRITERIA:
-        mine, theirs = measure(best), measure(fastest)
-        if mine < theirs:
-            if name == "average risk":
-                return f"{faster}, but its average risk is higher: {theirs:.1f} against {mine:.1f}."
-            return f"{faster}, but it has {theirs} {name} against {mine} here."
-    raise AssertionError("A route that is no safer and slower can't be ranked first.")
+    fastest = min(ranked, key=lambda route: route.arrival)
+    if fastest is best:
+        return "It is the fastest route, and none of the others is clearly safer."
+    minutes = round((best.arrival - fastest.arrival) / 60)
+    lead = f"{_time(minutes)} faster" if minutes else "just as fast"
+    return f"Route {'ABC'[ranked.index(fastest)]} is {lead}, but {why_safer(best, fastest)}."
 
 
-def _time(minutes: float) -> str:
-    hours, rest = divmod(round(minutes), 60)
+def _time(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
     return f"{hours} h {rest} min" if hours else f"{rest} min"
 
 

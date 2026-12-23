@@ -1,4 +1,5 @@
 from datetime import datetime
+from itertools import pairwise, product
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -63,6 +64,11 @@ class Ranking(SimpleTestCase):
             self.best(quick=assessed([1, 1, 0], 3), calm=assessed([1, 0, 0], 9)), "calm"
         )
 
+    def test_a_longer_road_with_the_same_wind_is_not_safer(self):
+        short, detour = assessed([1] + 9 * [0], 6), assessed([1] + 14 * [0], 9)
+        self.assertLess(detour.average_risk, short.average_risk)
+        self.assertEqual(self.best(short=short, detour=detour), "short")
+
     def test_time_decides_when_the_weather_is_the_same(self):
         self.assertEqual(
             self.best(slow=assessed([1, 0, 0], 9), quick=assessed([0, 0, 1], 3)), "quick"
@@ -75,6 +81,19 @@ class Explaining(SimpleTestCase):
         self.assertEqual(
             text, "Route B is 1 h 30 min faster, but it has 25 severe miles against 0 here."
         )
+
+    def test_says_when_the_average_decided(self):
+        text = explain(rank([assessed([1, 1, 0, 0], 3), assessed([0, 0, 0, 0], 4)]))
+        self.assertIn("its average risk is higher: 0.50 against 0.00", text)
+
+    def test_the_reason_always_fits_the_order(self):
+        for levels in product(range(4), repeat=3):
+            routes = [assessed([a, 0, b], 3 + i) for i, (a, b) in enumerate(pairwise([*levels, 1]))]
+            ranked = rank(routes)
+            fastest = min(routes, key=lambda route: route.arrival)
+            if ranked[0] is not fastest:
+                self.assertIsNotNone(planner.why_safer(ranked[0], fastest))
+            self.assertNotIn("None", explain(ranked))
 
     def test_fastest_and_safest(self):
         text = explain(rank([assessed([0, 0, 0], 3), assessed([1, 0, 0], 4)]))
