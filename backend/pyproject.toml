@@ -1,0 +1,15 @@
+[project]
+name = "weather-aware-truck-routing"
+version = "1.0.0"
+description = "Picks the safest truck route from the weather along the way"
+requires-python = ">=3.12"
+dependencies = ["django>=5.2,<6", "gunicorn>=23", "requests>=2.32", "whitenoise>=6.7"]
+
+[dependency-groups]
+dev = ["ruff>=0.8"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
