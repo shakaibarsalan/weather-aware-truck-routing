@@ -27,10 +27,10 @@ Or as one container: `docker build -t truck-routing . && docker run -p 8000:8000
 ## How a trip is worked out
 
 1. **Three routes** (`trips/routing.py`). Valhalla's truck profile gets the gross weight (35,000 lb for the empty truck plus the load) and a top speed of 65 mph. If it knows fewer than three routes, the app asks for routes over big roads to the left and right of the main one. Near copies, long detours and out-and-back trips are dropped.
-2. **Checkpoints** (`trips/planner.py`). One every 10, 25 or 50 miles, plus the destination. The time of arrival comes from the driving times of the routing service, road by road. Legal rest stops can be added: 30 minutes after 8 hours of driving, 10 hours after 11.
+2. **Checkpoints** (`trips/planner.py`). One every 10, 25 or 50 miles, plus the destination. The time of arrival comes from the driving times of the routing service, road by road. Legal rest stops can be added: 30 minutes after 8 hours of driving, 10 hours after 11. They appear between the checkpoints in the table.
 3. **Weather** (`trips/weather.py`). Hourly forecasts from Open-Meteo for all checkpoints of all routes in one go.
 4. **Risk** (`trips/risk.py`). The table and the load rules of the brief. The load rules only move the wind limits, so there is one function for everything. A checkpoint gets the worst of its wind, rain and snow class.
-5. **Recommendation** (`trips/planner.py`, `rank`). Fewest severe miles, then fewest high miles, then the lowest average risk, then the shortest time. The sentence under the recommendation comes from the same function that ranks the routes, so the two can't disagree.
+5. **Recommendation** (`trips/planner.py`, `rank`). Fewest severe miles, then fewest high miles, then the lowest average risk, then the shortest time. The sentence under the recommendation comes from the same function that ranks the routes, so the two can't disagree. A best route that still has severe miles comes with a warning.
 
 ## Decisions the brief left open
 
@@ -53,6 +53,7 @@ The colour of the slider itself shows the risk the selected truck meets at each 
 
 ## Limits
 
+- Checkpoints every 25 or 50 miles can miss a short stretch of strong wind. If the best route has severe miles, the app says so and suggests checking every 10.
 - The public truck routing server stops at about 930 miles, side points included, so the app uses it for trips up to 830 miles as the crow flies. Longer trips use OSRM, which has no truck profile; the app says so when that happens.
 - The free weather service allows 600 places a minute and 10,000 a day. On very long trips, neighbouring checkpoints share a forecast to stay within that. Forecasts are kept for 30 minutes and routes for a day.
 - Forecasts reach 16 days ahead.

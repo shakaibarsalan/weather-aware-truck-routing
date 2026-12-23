@@ -41,6 +41,7 @@ class Endpoints(SimpleTestCase):
         self.assertEqual(answer.status_code, 200)
         body = answer.json()
         self.assertEqual(body["recommended"], "A")
+        self.assertIn("160 of its miles are severe", body["reason"])
         self.assertEqual([route["id"] for route in body["routes"]], ["A", "B"])
         first = body["routes"][0]
         self.assertEqual(first["miles_by_level"], [0, 0, 0, 160, 0])  # 38 mph with 42,000 lb

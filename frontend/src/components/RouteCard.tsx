@@ -14,6 +14,7 @@ export function RouteCard({ route, recommended, selected, onSelect }: Props) {
     .map((value, level) => ({ value, level }))
     .filter(({ value, level }) => level > 0 && value > 0)
     .reverse()
+  const rest = route.checkpoints.reduce((total, c) => total + c.rest, 0)
   return (
     <button type="button" className="route-card" aria-pressed={selected} onClick={onSelect}>
       <span className="route-top">
@@ -26,6 +27,7 @@ export function RouteCard({ route, recommended, selected, onSelect }: Props) {
         <strong>{duration(route.driving_seconds)}</strong> driving, {miles(route.miles)}
         <br />
         Arrives {clock(route.arrival, route.checkpoints.at(-1)!.timezone)}
+        {rest > 0 && `, with ${duration(rest)} of rest`}
       </span>
       <span className="risk-bar" aria-hidden="true">
         {route.miles_by_level.map(

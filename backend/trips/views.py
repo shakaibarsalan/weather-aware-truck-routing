@@ -103,6 +103,7 @@ def _checkpoint(checkpoint: Checkpoint) -> dict:
         "at": _lon_lat(checkpoint.point),
         "eta": round(checkpoint.eta),
         "timezone": checkpoint.timezone,
+        "rest": round(checkpoint.rest),
         "level": checkpoint.risk.level,
         "cause": checkpoint.risk.cause,
         "wind": round(weather["wind"]),

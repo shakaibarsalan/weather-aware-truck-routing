@@ -65,6 +65,7 @@ export function App() {
   const focus = useCallback((index: number) => map.current?.focus(index), [])
   const moveTo = useCallback((hour: number) => map.current?.showHour(hour), [])
   const route = plan?.routes.find(({ id }) => id === selected)
+  const severe = plan?.routes.some((r) => r.id === plan.recommended && r.miles_by_level[3]! > 0)
 
   return (
     <div className="app">
@@ -76,8 +77,15 @@ export function App() {
         <TripForm busy={busy} errors={errors} onSubmit={submit} />
         {plan && route && (
           <>
-            <section className={plan.recommended ? 'advice' : 'advice advice-stop'} aria-live="polite">
-              <h2>{plan.recommended ? `Take route ${plan.recommended}` : "Don't leave at this time"}</h2>
+            <section
+              className={`advice ${plan.recommended ? (severe ? 'advice-care' : '') : 'advice-stop'}`}
+              aria-live="polite"
+            >
+              <h2>
+                {plan.recommended
+                  ? `Take route ${plan.recommended}${severe ? ', with care' : ''}`
+                  : "Don't leave at this time"}
+              </h2>
               <p>{plan.reason}</p>
             </section>
             <section className="routes" aria-label="Route options">

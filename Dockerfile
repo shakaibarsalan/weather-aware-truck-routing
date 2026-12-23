@@ -16,4 +16,4 @@ RUN useradd --system app && mkdir /cache && chown app /cache
 USER app
 ENV PATH="/app/backend/.venv/bin:$PATH" CACHE_DIR=/cache
 EXPOSE 8000
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "8", "--timeout", "90", "config.wsgi"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "8", "--timeout", "90", "--no-control-socket", "config.wsgi"]

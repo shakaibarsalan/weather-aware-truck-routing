@@ -1,5 +1,5 @@
-import { memo } from 'react'
-import { clock } from '../format'
+import { Fragment, memo } from 'react'
+import { clock, duration } from '../format'
 import { levelName } from '../risk'
 import type { RouteOption } from '../types'
 
@@ -30,18 +30,25 @@ export const CheckpointTable = memo(function CheckpointTable({ route, onFocus }:
           {route.checkpoints.map((c, index) => {
             const mark = (cause: string) => (c.level && c.cause === cause ? 'cause' : undefined)
             return (
-              <tr key={c.mile} onClick={() => onFocus(index)}>
-                <td>
-                  <button type="button">{Math.round(c.mile)}</button>
-                </td>
-                <td className="time">{clock(c.eta, c.timezone)}</td>
-                <td className={mark('wind')}>{c.wind}</td>
-                <td className={mark('rain')}>{c.rain.toFixed(2)}</td>
-                <td className={mark('snow')}>{c.snow.toFixed(1)}</td>
-                <td>
-                  <span className={`pill level-${c.level}`}>{levelName(c.level)}</span>
-                </td>
-              </tr>
+              <Fragment key={c.mile}>
+                {c.rest > 0 && (
+                  <tr className="rest">
+                    <td colSpan={6}>{duration(c.rest)} of rest</td>
+                  </tr>
+                )}
+                <tr onClick={() => onFocus(index)}>
+                  <td>
+                    <button type="button">{Math.round(c.mile)}</button>
+                  </td>
+                  <td className="time">{clock(c.eta, c.timezone)}</td>
+                  <td className={mark('wind')}>{c.wind}</td>
+                  <td className={mark('rain')}>{c.rain.toFixed(2)}</td>
+                  <td className={mark('snow')}>{c.snow.toFixed(1)}</td>
+                  <td>
+                    <span className={`pill level-${c.level}`}>{levelName(c.level)}</span>
+                  </td>
+                </tr>
+              </Fragment>
             )
           })}
         </tbody>

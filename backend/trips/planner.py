@@ -45,6 +45,7 @@ class Checkpoint:
     risk: Risk
     start: float  # the road this checkpoint stands for, from mile
     end: float  # to mile
+    rest: float = 0.0  # seconds the truck stood still since the checkpoint before
 
 
 @dataclass(frozen=True)
@@ -97,26 +98,27 @@ def plan(trip: Trip) -> tuple[list[Assessed], str]:
     layouts = []
     for route in routes:
         miles = checkpoint_miles(route.length, trip.every)
-        layouts.append(miles)
+        driving = [route.seconds_at(mile) for mile in miles]
+        layouts.append((miles, rests(driving, trip.rest_stops)))
         places += route.points_at(miles)
-        etas += [start + elapsed(route.seconds_at(mile), trip.rest_stops) for mile in miles]
+        etas += [start + elapsed(seconds, trip.rest_stops) for seconds in driving]
 
     # One request for every checkpoint of every route.
     ahead = iter(zip(places, etas, forecasts(places, min(etas), max(etas)), strict=True))
     assessed = []
-    for route, miles in zip(routes, layouts, strict=True):
+    for route, (miles, stops) in zip(routes, layouts, strict=True):
         edges = [0.0, *((a + b) / 2 for a, b in pairwise(miles)), route.length]
         checkpoints = []
-        for mile, (begin, end) in zip(miles, pairwise(edges), strict=True):
+        for mile, rest, (begin, end) in zip(miles, stops, pairwise(edges), strict=True):
             point, eta, forecast = next(ahead)
             weather = forecast.at(eta)
             risk = assess(weather, trip.load_lb)
             checkpoints.append(
-                Checkpoint(mile, point, eta, forecast.timezone, weather, risk, begin, end)
+                Checkpoint(mile, point, eta, forecast.timezone, weather, risk, begin, end, rest)
             )
         assessed.append(Assessed(route, checkpoints))
     ranked = rank(assessed)
-    return ranked, explain(ranked)
+    return ranked, explain(ranked) + warning(ranked[0], trip.every)
 
 
 def checkpoint_miles(length: float, every: int) -> list[float]:
@@ -132,6 +134,12 @@ def elapsed(driving: float, rest_stops: bool) -> float:
     this_shift = driving - nights * SHIFT
     short_breaks = nights + (this_shift > SHIFT_BREAK_AFTER)
     return driving + nights * NIGHT_REST + short_breaks * SHORT_BREAK
+
+
+def rests(driving: Sequence[float], rest_stops: bool) -> list[float]:
+    """How long the truck stood still just before each of these moments of the drive."""
+    so_far = [elapsed(seconds, rest_stops) - seconds for seconds in driving]
+    return [after - before for before, after in pairwise([0.0, *so_far])]
 
 
 def rank(routes: Sequence[Assessed]) -> list[Assessed]:
@@ -168,10 +176,7 @@ def explain(ranked: Sequence[Assessed]) -> str:
     """
     best = ranked[0]
     if not best.drivable:
-        return (
-            "Every route has a stretch where the rules say no travel. "
-            "Don't leave at this time; try a later departure."
-        )
+        return "Every route has a stretch where the rules say no travel. Try a later departure."
     if len(ranked) == 1:
         return "The routing service knows only this route between these places."
     fastest = min(ranked, key=lambda route: route.arrival)
@@ -182,9 +187,22 @@ def explain(ranked: Sequence[Assessed]) -> str:
     return f"Route {'ABC'[ranked.index(fastest)]} is {lead}, but {why_safer(best, fastest)}."
 
 
+def warning(best: Assessed, every: int) -> str:
+    """The best route can still be a bad one. Say so, and how to find out more."""
+    severe = round(best.miles_at(SEVERE))
+    if not severe or not best.drivable:
+        return ""
+    text = f" Still, {severe} of its miles are severe, so look at other departure times too."
+    if every > 10:
+        text += " Check every 10 miles, because wider steps can miss the worst stretch."
+    return text
+
+
 def _time(minutes: int) -> str:
     hours, rest = divmod(minutes, 60)
-    return f"{hours} h {rest} min" if hours else f"{rest} min"
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h {rest} min" if rest else f"{hours} h"
 
 
 def stretches(assessed: Assessed) -> list[tuple[int, list[Point]]]:

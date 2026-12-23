@@ -23,6 +23,7 @@ export interface Checkpoint {
   at: LonLat
   eta: number // Unix time in seconds
   timezone: string
+  rest: number // seconds the truck stood still since the checkpoint before
   level: Level
   cause: 'wind' | 'rain' | 'snow'
   wind: number

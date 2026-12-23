@@ -6,7 +6,17 @@ from zoneinfo import ZoneInfo
 from django.test import SimpleTestCase
 
 from trips import planner
-from trips.planner import Assessed, Checkpoint, Trip, checkpoint_miles, elapsed, explain, rank
+from trips.planner import (
+    Assessed,
+    Checkpoint,
+    Trip,
+    checkpoint_miles,
+    elapsed,
+    explain,
+    rank,
+    rests,
+    warning,
+)
 from trips.risk import Risk, Weather
 from trips.routing import Route
 from trips.weather import HOUR, Forecast
@@ -99,9 +109,17 @@ class Explaining(SimpleTestCase):
         text = explain(rank([assessed([0, 0, 0], 3), assessed([1, 0, 0], 4)]))
         self.assertIn("fastest route", text)
 
+    def test_warns_when_the_best_route_is_still_severe(self):
+        best = assessed([3, 0, 0], 3)
+        self.assertIn("25 of its miles are severe", warning(best, every=10))
+        self.assertNotIn("Check every 10 miles", warning(best, every=10))
+        self.assertIn("Check every 10 miles", warning(best, every=25))
+        self.assertEqual(warning(assessed([2, 1, 0], 3), every=25), "")
+        self.assertEqual(warning(assessed([4, 3, 0], 3), every=25), "")
+
     def test_no_route_can_be_driven(self):
         self.assertIn(
-            "Don't leave", explain(rank([assessed([4, 0, 0], 3), assessed([0, 4, 0], 4)]))
+            "Try a later departure", explain(rank([assessed([4, 0, 0], 3), assessed([0, 4, 0], 4)]))
         )
 
 
@@ -117,6 +135,11 @@ class Checkpoints(SimpleTestCase):
         self.assertEqual(elapsed(9 * HOUR, rest_stops=True), 9.5 * HOUR)
         self.assertEqual(elapsed(11 * HOUR, rest_stops=True), 11.5 * HOUR)
         self.assertEqual(elapsed(12 * HOUR, rest_stops=True), 22.5 * HOUR)
+
+    def test_rest_belongs_to_the_checkpoint_that_follows_it(self):
+        driving = [hours * HOUR for hours in (0, 7.5, 8.5, 10.5, 11.5, 12.5)]
+        self.assertEqual(rests(driving, rest_stops=False), [0] * 6)
+        self.assertEqual(rests(driving, True), [0, 0, 0.5 * HOUR, 0, 10 * HOUR, 0])
 
 
 class Planning(SimpleTestCase):

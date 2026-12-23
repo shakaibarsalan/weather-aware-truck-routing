@@ -4,6 +4,7 @@ import { clock, duration, fieldTime, miles } from '../format'
 test('durations', () => {
   expect(duration(59 * 60)).toBe('59 min')
   expect(duration(3 * 3600 + 5 * 60 + 20)).toBe('3 h 5 min')
+  expect(duration(10 * 3600)).toBe('10 h')
 })
 
 test('miles', () => {

@@ -241,6 +241,10 @@ legend {
   margin-top: 3px;
 }
 
+.advice-care {
+  background: #fbe9c6;
+}
+
 .advice-stop {
   background: var(--stop);
   color: #fff;
@@ -439,6 +443,17 @@ legend {
 
 .checkpoints tbody tr:hover {
   background: var(--soft);
+}
+
+.checkpoints tbody .rest {
+  background: var(--soft);
+  cursor: default;
+}
+
+.checkpoints .rest td {
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
 }
 
 .checkpoints td button {
