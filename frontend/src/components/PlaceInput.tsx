@@ -17,15 +17,25 @@ export function PlaceInput({ label, value, error, onChange }: Props) {
   const [active, setActive] = useState(0)
   const [open, setOpen] = useState(false)
   const typed = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
 
-  useEffect(() => setText(value?.label ?? ''), [value])
+  const pick = (place: Place) => {
+    typed.current = false
+    setText(place.label)
+    setPlaces([])
+    setOpen(false)
+    onChange(place)
+  }
 
   useEffect(() => {
     if (!typed.current || text.trim().length < 2) return setPlaces([])
     const request = new AbortController()
     const timer = setTimeout(async () => {
       try {
-        setPlaces(await findPlaces(text, request.signal))
+        const found = await findPlaces(text, request.signal)
+        // Someone who has already moved on to the next field gets the best match.
+        if (found[0] && document.activeElement !== input.current) return pick(found[0])
+        setPlaces(found)
         setActive(0)
         setOpen(true)
       } catch {
@@ -36,15 +46,9 @@ export function PlaceInput({ label, value, error, onChange }: Props) {
       clearTimeout(timer)
       request.abort()
     }
+    // A new `pick` on every render is no reason to search again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
-
-  const pick = (place: Place) => {
-    typed.current = false
-    setText(place.label)
-    setPlaces([])
-    setOpen(false)
-    onChange(place)
-  }
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (!open || !places.length) return
@@ -64,6 +68,7 @@ export function PlaceInput({ label, value, error, onChange }: Props) {
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
+        ref={input}
         role="combobox"
         aria-expanded={showing}
         aria-controls={`${id}-list`}

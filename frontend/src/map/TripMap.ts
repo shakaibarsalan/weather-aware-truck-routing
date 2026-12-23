@@ -107,6 +107,13 @@ export class TripMap {
     })
   }
 
+  /** Take the last trip off the map. */
+  async removePlan(): Promise<void> {
+    await this.ready
+    this.clear()
+    for (const id of ['routes', 'checkpoints']) this.source(id).setData(EMPTY)
+  }
+
   async select(id: string, plan: Plan): Promise<void> {
     await this.ready
     const route = plan.routes.find((r) => r.id === id)!
@@ -159,7 +166,9 @@ export class TripMap {
 
   toggleHeat(visible: boolean): void {
     this.heatVisible = visible
-    if (this.heat) this.map.setLayoutProperty('heat', 'visibility', visible ? 'visible' : 'none')
+    if (!this.heat) return
+    this.map.setLayoutProperty('heat', 'visibility', visible ? 'visible' : 'none')
+    this.showHour(this.hour) // the slider may have moved while it was hidden
   }
 
   /** Move the trucks and the heatmap to this many hours after departure. */

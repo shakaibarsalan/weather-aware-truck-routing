@@ -46,6 +46,9 @@ export function App() {
       if (signal.aborted) return
       const unreachable = { __all__: "The server can't be reached. Please try again." }
       setErrors(problem instanceof ApiError ? problem.fields : unreachable)
+      // The routes of the last trip don't belong to what the form says now.
+      setResult(null)
+      void map.current?.removePlan()
       return
     } finally {
       if (!signal.aborted) setBusy(false)
