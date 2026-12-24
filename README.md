@@ -1,5 +1,7 @@
 # Weather-Aware Truck Routing
 
+**Live: https://routes.shakaib.dev**
+
 Enter an origin, a destination, a departure time and a load. The app finds three routes, checks the weather each truck would meet at every checkpoint **at the time it gets there**, and recommends one.
 
 Django does the routing, weather, risk rules and ranking. React shows the result on a map with a heatmap that moves through the next 48 hours.
